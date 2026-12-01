@@ -38,7 +38,7 @@
 
       // Collect up to 10 different scrambles (a Set ignores duplicates)
       const found = new Set();
-      for (let tries = 0; tries < 500 && found.size < 10; tries++) {
+      for (let tries = 0; tries < 500 && found.size < 20; tries++) {
         let result = capitalize(shuffle(first));
         if (last !== '') result += ' ' + capitalize(shuffle(last));
         found.add(result);
