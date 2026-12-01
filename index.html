@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Name Scrambler</title>
+</head>
+<body style="font-family: sans-serif; max-width: 500px; margin: 40px auto; padding: 0 20px;">
+  <h1>Name Scrambler</h1>
+  <input id="first" placeholder="First name" oninput="scramble()"
+         style="font-size: 20px; padding: 8px; width: 100%; margin-bottom: 10px;">
+  <input id="last" placeholder="Last name (optional)" oninput="scramble()"
+         style="font-size: 20px; padding: 8px; width: 100%;">
+  <ul id="results" style="font-size: 22px; line-height: 1.6;"></ul>
+
+  <script>
+    // Mix up the letters of a word into a random order
+    function shuffle(word) {
+      const letters = word.split('');
+      for (let i = letters.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [letters[i], letters[j]] = [letters[j], letters[i]];
+      }
+      return letters.join('');
+    }
+
+    // Make the first letter a capital
+    function capitalize(word) {
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    }
+
+    // Runs every time you type a letter
+    function scramble() {
+      const first = document.getElementById('first').value.trim().toLowerCase();
+      const last = document.getElementById('last').value.trim().toLowerCase();
+      const list = document.getElementById('results');
+      list.innerHTML = '';
+      if (first === '') return;
+
+      // Collect up to 10 different scrambles (a Set ignores duplicates)
+      const found = new Set();
+      for (let tries = 0; tries < 500 && found.size < 10; tries++) {
+        let result = capitalize(shuffle(first));
+        if (last !== '') result += ' ' + capitalize(shuffle(last));
+        found.add(result);
+      }
+
+      // Show each one in the list
+      found.forEach(function (r) {
+        const item = document.createElement('li');
+        item.textContent = r;
+        list.appendChild(item);
+      });
+    }
+  </script>
+</body>
+</html>
