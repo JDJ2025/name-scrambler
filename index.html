@@ -3,53 +3,140 @@
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Name Scrambler</title>
+  <style>
+    body { font-family: sans-serif; max-width: 500px; margin: 40px auto; padding: 0 20px; }
+    input { font-size: 20px; padding: 8px; width: 100%; margin-bottom: 10px; box-sizing: border-box; }
+    h2 { font-size: 18px; margin-top: 28px; color: #444; }
+    ul { font-size: 20px; line-height: 1.6; }
+    .empty { color: #999; font-style: italic; }
+  </style>
 </head>
-<body style="font-family: sans-serif; max-width: 500px; margin: 40px auto; padding: 0 20px;">
+<body>
   <h1>Name Scrambler</h1>
-  <input id="first" placeholder="First name" oninput="scramble()"
-         style="font-size: 20px; padding: 8px; width: 100%; margin-bottom: 10px;">
-  <input id="last" placeholder="Last name (optional)" oninput="scramble()"
-         style="font-size: 20px; padding: 8px; width: 100%;">
-  <ul id="results" style="font-size: 22px; line-height: 1.6;"></ul>
+  <input id="first" placeholder="First name" oninput="scramble()">
+  <input id="last" placeholder="Last name (optional)" oninput="scramble()">
+
+  <h2>Real words using all of your first name's letters</h2>
+  <ul id="firstWords"></ul>
+
+  <h2>Real words using all of your last name's letters</h2>
+  <ul id="lastWords"></ul>
+
+  <h2>Two-word phrases using all the letters of your full name</h2>
+  <ul id="pairs"></ul>
+
+  <h2>Smaller words hidden in your name</h2>
+  <ul id="hidden"></ul>
+
+  <!-- Load the dictionary (words.js creates a list called WORDS) -->
+  <script src="words.js"></script>
 
   <script>
-    // Mix up the letters of a word into a random order
-    function shuffle(word) {
-      const letters = word.split('');
-      for (let i = letters.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [letters[i], letters[j]] = [letters[j], letters[i]];
-      }
-      return letters.join('');
+    // Sort a word's letters alphabetically: "listen" and "silent" both become "eilnst".
+    // Two words are anagrams when their sorted letters match.
+    function sortLetters(word) {
+      return word.split('').sort().join('');
     }
 
-    // Make the first letter a capital
-    function capitalize(word) {
-      return word.charAt(0).toUpperCase() + word.slice(1);
+    // Build a lookup table once: sorted letters -> list of real words.
+    const anagrams = {};
+    WORDS.forEach(function (word) {
+      const key = sortLetters(word);
+      if (!anagrams[key]) anagrams[key] = [];
+      anagrams[key].push(word);
+    });
+
+    // Count each letter, e.g. "anna" -> { a: 2, n: 2 }
+    function countLetters(word) {
+      const counts = {};
+      for (const letter of word) counts[letter] = (counts[letter] || 0) + 1;
+      return counts;
+    }
+
+    // Can this word be made from the available letters? If yes, return the
+    // letters left over; if not, return null.
+    function takeLetters(word, counts) {
+      const left = Object.assign({}, counts);
+      for (const letter of word) {
+        if (!left[letter]) return null;
+        left[letter]--;
+      }
+      return left;
+    }
+
+    // Turn leftover letter counts back into a sorted string
+    function leftoverKey(left) {
+      let s = '';
+      Object.keys(left).sort().forEach(function (letter) {
+        s += letter.repeat(left[letter]);
+      });
+      return s;
+    }
+
+    // Keep only the letters a-z, in lowercase
+    function clean(text) {
+      return text.toLowerCase().replace(/[^a-z]/g, '');
+    }
+
+    // Put a list of words on the page (or a message if the list is empty)
+    function show(id, items, emptyMessage) {
+      const list = document.getElementById(id);
+      list.innerHTML = '';
+      if (items.length === 0) {
+        list.innerHTML = '<li class="empty">' + emptyMessage + '</li>';
+        return;
+      }
+      items.forEach(function (text) {
+        const item = document.createElement('li');
+        item.textContent = text;
+        list.appendChild(item);
+      });
     }
 
     // Runs every time you type a letter
     function scramble() {
-      const first = document.getElementById('first').value.trim().toLowerCase();
-      const last = document.getElementById('last').value.trim().toLowerCase();
-      const list = document.getElementById('results');
-      list.innerHTML = '';
-      if (first === '') return;
+      const first = clean(document.getElementById('first').value);
+      const last = clean(document.getElementById('last').value);
+      const full = first + last;
 
-      // Collect up to 10 different scrambles (a Set ignores duplicates)
-      const found = new Set();
-      for (let tries = 0; tries < 500 && found.size < 20; tries++) {
-        let result = capitalize(shuffle(first));
-        if (last !== '') result += ' ' + capitalize(shuffle(last));
-        found.add(result);
+      if (first === '') {
+        ['firstWords', 'lastWords', 'pairs', 'hidden'].forEach(function (id) { show(id, [], ''); });
+        return;
       }
 
-      // Show each one in the list
-      found.forEach(function (r) {
-        const item = document.createElement('li');
-        item.textContent = r;
-        list.appendChild(item);
+      // 1. Exact anagrams of the first name (leaving out the name itself)
+      const firstMatches = (anagrams[sortLetters(first)] || []).filter(w => w !== first);
+      show('firstWords', firstMatches, 'No exact matches. Try the sections below!');
+
+      // 2. Exact anagrams of the last name
+      if (last === '') {
+        show('lastWords', [], 'Type a last name to see results.');
+      } else {
+        const lastMatches = (anagrams[sortLetters(last)] || []).filter(w => w !== last);
+        show('lastWords', lastMatches, 'No exact matches.');
+      }
+
+      // 3. Two real words that together use every letter of the full name
+      const counts = countLetters(full);
+      const yourName = [first, last].sort().join(' ');
+      const pairs = new Set();
+      WORDS.forEach(function (word) {
+        if (pairs.size >= 20 || word.length >= full.length) return;
+        const left = takeLetters(word, counts);
+        if (!left) return;
+        (anagrams[leftoverKey(left)] || []).forEach(function (other) {
+          const pair = [word, other].sort().join(' ');
+          if (pair !== yourName) pairs.add(pair);   // skip your actual name
+        });
       });
+      show('pairs', Array.from(pairs).slice(0, 20), 'No two-word phrases found.');
+
+      // 4. Smaller words (3+ letters) that can be made from your letters, longest first
+      const hidden = WORDS
+        .filter(w => w.length >= 3 && w.length < full.length && takeLetters(w, counts))
+        .sort((a, b) => b.length - a.length)
+        .slice(0, 30);
+      show('hidden', hidden, 'No smaller words found.');
     }
   </script>
 </body>
